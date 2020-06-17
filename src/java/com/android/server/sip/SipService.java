@@ -114,10 +114,13 @@ public final class SipService extends ISipService.Stub {
         mContext = context;
         mConnectivityReceiver = new ConnectivityReceiver();
 
-        mWifiLock = ((WifiManager)
-                context.getSystemService(Context.WIFI_SERVICE))
-                .createWifiLock(WifiManager.WIFI_MODE_FULL, TAG);
-        mWifiLock.setReferenceCounted(false);
+        WifiManager wM = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
+        if (wM != null) {
+            mWifiLock = wM.createWifiLock(WifiManager.WIFI_MODE_FULL, TAG);
+            mWifiLock.setReferenceCounted(false);
+        } else {
+            logw("WifiManager is not running; cannot create lock.");
+        }
         mSipOnWifiOnly = SipManager.isSipWifiOnly(context);
 
         mMyWakeLock = new SipWakeLock((PowerManager)
@@ -1160,25 +1163,28 @@ public final class SipService extends ISipService.Stub {
         if (DBG) log("unregisterReceivers:");
 
         // Reset variables maintained by ConnectivityReceiver.
-        mWifiLock.release();
+        if (mWifiLock != null)
+            mWifiLock.release();
         mNetworkType = -1;
     }
 
     private void updateWakeLocks() {
-        for (SipSessionGroupExt group : mSipGroups.values()) {
-            if (group.isOpenedToReceiveCalls()) {
-                // Also grab the WifiLock when we are disconnected, so the
-                // system will keep trying to reconnect. It will be released
-                // when the system eventually connects to something else.
-                if (mNetworkType == ConnectivityManager.TYPE_WIFI || mNetworkType == -1) {
-                    mWifiLock.acquire();
-                } else {
-                    mWifiLock.release();
+        if (mWifiLock != null) {
+                for (SipSessionGroupExt group : mSipGroups.values()) {
+                    if (group.isOpenedToReceiveCalls()) {
+                        // Also grab the WifiLock when we are disconnected, so the
+                        // system will keep trying to reconnect. It will be released
+                        // when the system eventually connects to something else.
+                        if (mNetworkType == ConnectivityManager.TYPE_WIFI || mNetworkType == -1) {
+                            mWifiLock.acquire();
+                        } else {
+                            mWifiLock.release();
+                        }
+                        return;
+                    }
                 }
-                return;
-            }
+            mWifiLock.release();
         }
-        mWifiLock.release();
         mMyWakeLock.reset(); // in case there's a leak
     }
 
@@ -1281,6 +1287,10 @@ public final class SipService extends ISipService.Stub {
 
     private static void slog(String s) {
         Rlog.d(TAG, s);
+    }
+
+    private void logw(String s) {
+        Rlog.w(TAG, s);
     }
 
     private void loge(String s, Throwable e) {

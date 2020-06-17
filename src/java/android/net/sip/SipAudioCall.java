@@ -833,10 +833,14 @@ public class SipAudioCall {
     private void grabWifiHighPerfLock() {
         if (mWifiHighPerfLock == null) {
             if (DBG) log("grabWifiHighPerfLock:");
-            mWifiHighPerfLock = ((WifiManager)
-                    mContext.getSystemService(Context.WIFI_SERVICE))
-                    .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, LOG_TAG);
-            mWifiHighPerfLock.acquire();
+            WifiManager wM = (WifiManager) mContext.getSystemService(Context.WIFI_SERVICE);
+            if (wM != null) {
+                mWifiHighPerfLock =
+                    wM.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, LOG_TAG);
+                mWifiHighPerfLock.acquire();
+            } else {
+                logw("WifiManager is not running; cannot create lock.");
+            }
         }
     }
 
@@ -849,6 +853,8 @@ public class SipAudioCall {
     }
 
     private boolean isWifiOn() {
+        if (mWm == null)
+            return false;
         return (mWm.getConnectionInfo().getBSSID() == null) ? false : true;
     }
 
@@ -1131,6 +1137,10 @@ public class SipAudioCall {
 
     private void log(String s) {
         Rlog.d(LOG_TAG, s);
+    }
+
+    private void logw(String s) {
+        Rlog.w(LOG_TAG, s);
     }
 
     private void loge(String s) {
